@@ -7,7 +7,7 @@ M1 Mac 用の dotfiles。[chezmoi](https://www.chezmoi.io/) で管理してい�
 ```
 Brewfile                              # Homebrew パッケージ
 .chezmoiignore                        # home へ展開しないファイル (Brewfile, README)
-run_onchange_after_install-packages.sh.tmpl  # Brewfile 変更時に brew bundle で差分インストール
+run_after_install-packages.sh.tmpl     # apply/update のたびに Brewfile の未導入分を自動インストール
 run_onchange_after_configure-macos-defaults.sh  # macOS のシステム設定を defaults で自動適用
 dot_zshenv                            → ~/.zshenv (ZDOTDIR / npm userconfig を設定)
 dot_config/
@@ -179,17 +179,19 @@ chezmoi apply             # 問題なければ反映
 
 ### Homebrew パッケージの差分インストール（自動）
 
-`chezmoi update` / `chezmoi apply` の中で、**Brewfile が変わったときだけ**
-Homebrew パッケージの差分が自動でインストールされます。
-Brewfile に行を足して `chezmoi update` するだけで、増えたパッケージが入ります。
+`chezmoi update` / `chezmoi apply` を実行するたびに、Brewfile のうち
+**未導入の Homebrew パッケージ**が自動でインストールされます。
+Brewfile に行を足した場合はもちろん、Brewfile が変わっていなくても、
+手動でアンインストールしたものや前回の導入に失敗したものが入れ直されます。
 
-これは `run_onchange_after_install-packages.sh.tmpl` という chezmoi のスクリプトで
+これは `run_after_install-packages.sh.tmpl` という chezmoi のスクリプトで
 実現しています。
 
-- `run_onchange_` … スクリプト末尾に埋め込んだ Brewfile のハッシュが変わった
-  ときだけ実行される（毎回は走らないので `chezmoi apply` が重くならない）
-- 中身は `brew bundle` … Brewfile のうち**未導入のものだけ**を入れる（差分インストール）。
-  既に入っているパッケージは再インストールされない
+- `run_` … `chezmoi apply` / `chezmoi update` のたびに毎回実行される
+- まず `brew bundle check --no-upgrade` で不足の有無だけを確かめ、
+  **不足があるときだけ** `brew bundle install` を走らせる（不足が無ければ数秒で終わる）
+- `--no-upgrade` 指定なので、導入済みパッケージの再インストール・アップグレードはしない
+  （バージョン更新は下記の手動手順で行う）
 - `brew` が無い端末（CI 等）では何もせずスキップする
 
 ### Homebrew パッケージの手動更新
