@@ -3,6 +3,7 @@ brew "chezmoi"
 brew "mise"
 brew "starship"
 brew "ghq"
+brew "gh"          # GitHub CLI (PR 作成・git の認証ヘルパー)
 brew "fzf"
 brew "zoxide"
 brew "yazi"
