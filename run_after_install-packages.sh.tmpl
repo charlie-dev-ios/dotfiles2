@@ -1,0 +1,34 @@
+#!/bin/sh
+# Brewfile のうち未導入の Homebrew パッケージを自動でインストールするスクリプト。
+#
+# chezmoi の run_ 属性（onchange なし）により、このスクリプトは
+# `chezmoi apply` / `chezmoi update` のたびに毎回実行される。
+# Brewfile 自体が変わっていなくても、手動でアンインストールしたものや
+# 前回の導入に失敗したものがあれば、`chezmoi update` で入れ直される。
+#
+# 毎回 `brew bundle check` で不足の有無だけを確かめ（数秒で終わる）、
+# 不足があるときだけ `brew bundle install` を走らせるので apply は重くならない。
+#
+# after は「他のファイルを展開し終えた後に走らせる」ための順序指定。
+
+set -eu
+
+# Homebrew が未導入の端末（CI など）では何もしない。
+if ! command -v brew >/dev/null 2>&1; then
+	echo "brew が見つからないため Homebrew パッケージの導入をスキップします。"
+	exit 0
+fi
+
+brewfile="{{ .chezmoi.sourceDir }}/Brewfile"
+
+# --no-upgrade: 導入済みパッケージのバージョン更新は手動 (brew upgrade) で行うため、
+# ここでは「未導入かどうか」だけを見る。
+if brew bundle check --no-upgrade --quiet --file="$brewfile" >/dev/null 2>&1; then
+	exit 0
+fi
+
+echo "Brewfile に未導入の Homebrew パッケージがあります。インストールします..."
+
+# brew bundle install は Brewfile のうち未導入のものだけを入れる（=差分インストール）。
+# 既に入っているパッケージは再インストール・アップグレードされない。
+brew bundle install --no-upgrade --file="$brewfile"
